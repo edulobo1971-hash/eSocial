@@ -1,0 +1,12 @@
+Metadata-Version: 2.4
+Name: esocial-api
+Version: 0.1.0
+Summary: API de autenticacao, tenant e notificacoes para eSocial
+Requires-Python: >=3.11
+Requires-Dist: fastapi>=0.115.0
+Requires-Dist: uvicorn>=0.30.0
+Requires-Dist: sqlalchemy>=2.0.30
+Requires-Dist: psycopg[binary]>=3.1.19
+Requires-Dist: pydantic>=2.8.0
+Requires-Dist: pydantic-settings>=2.3.0
+Requires-Dist: email-validator>=2.2.0

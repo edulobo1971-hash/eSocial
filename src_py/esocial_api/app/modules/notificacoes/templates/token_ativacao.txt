@@ -1,0 +1,11 @@
+Ola,
+
+Seu acesso ao sistema foi aprovado.
+
+Token de ativacao: {{ token_masked }}
+Validade: {{ expires_at }}
+
+Se voce nao solicitou este acesso, desconsidere este email.
+
+Atenciosamente,
+Equipe MCAP

@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.venv/
+venv/
+
+# Environment
+src_py/esocial_collector/.env
+
+# Logs e dados locais
+storage/logs/*
+storage/processed/*
+
+# IDE
+.vscode/

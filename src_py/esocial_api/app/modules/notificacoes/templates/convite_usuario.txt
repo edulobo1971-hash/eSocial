@@ -1,0 +1,11 @@
+Ola,
+
+Voce recebeu um convite para acessar o sistema.
+
+Token de convite: {{ token_masked }}
+Validade: {{ expires_at }}
+
+Se voce nao reconhece este convite, desconsidere este email.
+
+Atenciosamente,
+Equipe MCAP

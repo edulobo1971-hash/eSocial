@@ -1,0 +1,10 @@
+{
+  "name": "esocial-workspace-runner",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "start": "npm --prefix src_frontend/portal_react run start",
+    "dev": "npm --prefix src_frontend/portal_react run dev",
+    "build": "npm --prefix src_frontend/portal_react run build"
+  }
+}
