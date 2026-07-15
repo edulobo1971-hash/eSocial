@@ -50,6 +50,7 @@ export default function App() {
   const [users, setUsers] = useState([]);
   const [pendingFirstAccess, setPendingFirstAccess] = useState([]);
   const [module1Status, setModule1Status] = useState(null);
+  const [module1Certificates, setModule1Certificates] = useState([]);
   const [authError, setAuthError] = useState("");
   const [activePublicTab, setActivePublicTab] = useState("login");
 
@@ -73,7 +74,7 @@ export default function App() {
   });
 
   const module1Access = useSubmitState({
-    certificate_alias: "",
+    certificate_thumbprint: "",
     procuration_cnpj: ""
   });
 
@@ -87,6 +88,7 @@ export default function App() {
       setUsers([]);
       setPendingFirstAccess([]);
       setModule1Status(null);
+      setModule1Certificates([]);
       return;
     }
 
@@ -123,10 +125,23 @@ export default function App() {
       status = null;
     }
 
+    let certs = [];
+    try {
+      const certResponse = await apiRequest("/api/modulo1/certificados", {
+        method: "GET",
+        baseUrl: apiBaseUrl,
+        token: tokenValue
+      });
+      certs = certResponse.items || [];
+    } catch {
+      certs = [];
+    }
+
     setCurrentUser(me);
     setUsers(tenantUsers.items || []);
     setPendingFirstAccess(pending);
     setModule1Status(status);
+    setModule1Certificates(certs);
     setAuthError("");
   }
 
@@ -489,7 +504,14 @@ export default function App() {
             <SectionTitle title="Modulo 1 - Certificado e Procuracoes" subtitle="Fluxo direto: escolher certificado digital e selecionar procuracao por CNPJ." />
             <form className="form" onSubmit={submitModule1Validation}>
               <Field label="1) Certificado digital escolhido">
-                <input placeholder="Ex.: A1 Empresa XYZ" {...module1Access.bind("certificate_alias")} required />
+                <select {...module1Access.bind("certificate_thumbprint")} required>
+                  <option value="">Selecione um certificado</option>
+                  {module1Certificates.map((cert) => (
+                    <option key={cert.thumbprint} value={cert.thumbprint}>
+                      {`${cert.subject} | ${cert.thumbprint.slice(0, 12)}...`}
+                    </option>
+                  ))}
+                </select>
               </Field>
               <Field label="2) CNPJ da procuracao selecionada">
                 <input placeholder="Somente numeros" {...module1Access.bind("procuration_cnpj")} required />

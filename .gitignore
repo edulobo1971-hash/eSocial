@@ -6,6 +6,14 @@ __pycache__/
 .venv/
 venv/
 
+# Node / Frontend
+node_modules/
+src_frontend/portal_react/node_modules/
+dist/
+src_frontend/portal_react/dist/
+npm-debug.log*
+yarn-error.log*
+
 # Environment
 src_py/esocial_collector/.env
 

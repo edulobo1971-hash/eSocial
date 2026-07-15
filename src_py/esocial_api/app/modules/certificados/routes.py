@@ -1,3 +1,6 @@
+import json
+import subprocess
+
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -16,8 +19,23 @@ class Module1StatusResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class CertificateItem(BaseModel):
+    subject: str
+    issuer: str
+    thumbprint: str
+    not_after: str
+    has_private_key: bool
+    model_config = ConfigDict(extra="forbid")
+
+
+class CertificateListResponse(BaseModel):
+    total: int
+    items: list[CertificateItem]
+    model_config = ConfigDict(extra="forbid")
+
+
 class Module1ValidateAccessRequest(BaseModel):
-    certificate_alias: str = Field(min_length=3, max_length=200)
+    certificate_thumbprint: str = Field(min_length=8, max_length=128)
     procuration_cnpj: str = Field(min_length=14, max_length=14)
 
 
@@ -62,6 +80,78 @@ def _require_active_user(
     return user
 
 
+def _list_windows_certificates() -> list[dict]:
+    ps_script = (
+        "Get-ChildItem Cert:\\CurrentUser\\My | "
+        "Select-Object Subject, Issuer, Thumbprint, NotAfter, HasPrivateKey | "
+        "ForEach-Object { [PSCustomObject]@{ "
+        "subject=$_.Subject; "
+        "issuer=$_.Issuer; "
+        "thumbprint=$_.Thumbprint; "
+        "not_after=$_.NotAfter.ToString('s'); "
+        "has_private_key=[bool]$_.HasPrivateKey "
+        "} } | ConvertTo-Json -Depth 3"
+    )
+
+    result = None
+    for shell in ["powershell", "pwsh"]:
+        try:
+            result = subprocess.run(  # noqa: S603
+                [shell, "-NoProfile", "-Command", ps_script],
+                capture_output=True,
+                text=True,
+                timeout=20,
+                check=False,
+            )
+        except FileNotFoundError:
+            continue
+        if result.returncode == 0:
+            break
+
+    if result is None or result.returncode != 0:
+        raise HTTPException(status_code=502, detail="Falha ao consultar certificados no Windows")
+
+    raw = (result.stdout or "").strip()
+    if not raw:
+        return []
+
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=502, detail="Resposta invalida ao listar certificados") from exc
+
+    if isinstance(parsed, dict):
+        parsed = [parsed]
+    if not isinstance(parsed, list):
+        return []
+
+    normalized = []
+    for item in parsed:
+        if not isinstance(item, dict):
+            continue
+        normalized.append(
+            {
+                "subject": str(item.get("subject", "")).strip(),
+                "issuer": str(item.get("issuer", "")).strip(),
+                "thumbprint": str(item.get("thumbprint", "")).strip().upper(),
+                "not_after": str(item.get("not_after", "")).strip(),
+                "has_private_key": bool(item.get("has_private_key", False)),
+            }
+        )
+    return normalized
+
+
+@router.get("/certificados", response_model=CertificateListResponse)
+def module1_list_certificates(
+    authorization: str | None = Header(default=None),
+    repository: FirstAccessRepository = Depends(get_first_access_repository),
+) -> CertificateListResponse:
+    _require_active_user(authorization, repository)
+    items_raw = _list_windows_certificates()
+    items = [CertificateItem(**item) for item in items_raw]
+    return CertificateListResponse(total=len(items), items=items)
+
+
 @router.get("/status", response_model=Module1StatusResponse)
 def module1_status(
     authorization: str | None = Header(default=None),
@@ -72,6 +162,7 @@ def module1_status(
         module="MODULO_1_CERTIFICADO_PROCURACOES",
         status="PRONTO_PARA_HOMOLOGACAO",
         features=[
+            "listagem_certificados_windows",
             "escolha_certificado_digital",
             "selecao_procuracao_por_cnpj",
             "trilha_operacional_no_painel",
@@ -91,11 +182,13 @@ def module1_validate_access(
 ) -> Module1ValidateAccessResponse:
     _require_active_user(authorization, repository)
 
+    certs = _list_windows_certificates()
+    selected_thumbprint = payload.certificate_thumbprint.strip().upper()
+    cert_ok = any(item.get("thumbprint") == selected_thumbprint for item in certs)
     cnpj_ok = payload.procuration_cnpj.isdigit() and len(payload.procuration_cnpj) == 14
-    alias_ok = len(payload.certificate_alias.strip()) >= 3
 
     checks = {
-        "certificate_selected_ok": alias_ok,
+        "certificate_selected_ok": cert_ok,
         "procuration_cnpj_ok": cnpj_ok,
     }
 
