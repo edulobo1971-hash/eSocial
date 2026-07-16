@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.core.db import get_engine
 from app.modules.auth.repository import FirstAccessRepository
 from app.modules.auth.security import decode_access_token
+from app.modules.certificados.repository import Module1Repository
 
 router = APIRouter(prefix="/api/modulo1", tags=["modulo1"])
 
@@ -16,6 +17,7 @@ class Module1StatusResponse(BaseModel):
     status: str
     features: list[str]
     notes: list[str]
+    remembered_selection: dict[str, str] | None = None
     model_config = ConfigDict(extra="forbid")
 
 
@@ -36,7 +38,7 @@ class CertificateListResponse(BaseModel):
 
 class Module1ValidateAccessRequest(BaseModel):
     certificate_thumbprint: str = Field(min_length=8, max_length=128)
-    procuration_cnpj: str = Field(min_length=14, max_length=14)
+    procuration_cnpj: str = Field(default="", max_length=14)
 
 
 class Module1ValidateAccessResponse(BaseModel):
@@ -49,6 +51,10 @@ class Module1ValidateAccessResponse(BaseModel):
 
 def get_first_access_repository() -> FirstAccessRepository:
     return FirstAccessRepository(get_engine())
+
+
+def get_module1_repository() -> Module1Repository:
+    return Module1Repository(get_engine())
 
 
 def _extract_bearer_token(authorization: str | None) -> str:
@@ -156,8 +162,18 @@ def module1_list_certificates(
 def module1_status(
     authorization: str | None = Header(default=None),
     repository: FirstAccessRepository = Depends(get_first_access_repository),
+    module1_repository: Module1Repository = Depends(get_module1_repository),
 ) -> Module1StatusResponse:
-    _require_active_user(authorization, repository)
+    user = _require_active_user(authorization, repository)
+    preferences = module1_repository.get_user_preferences(str(user["user_id"]))
+    remembered_selection = None
+    if preferences:
+        remembered_selection = {
+            "certificate_thumbprint": str(preferences.get("certificate_thumbprint") or ""),
+            "procuration_cnpj": str(preferences.get("procuration_cnpj") or ""),
+            "last_validation_status": str(preferences.get("last_validation_status") or ""),
+        }
+
     return Module1StatusResponse(
         module="MODULO_1_CERTIFICADO_PROCURACOES",
         status="PRONTO_PARA_HOMOLOGACAO",
@@ -171,6 +187,7 @@ def module1_status(
             "Integracao real com cert store Windows sera conectada na proxima etapa.",
             "Fluxo atual: escolher certificado e selecionar procuracao por CNPJ.",
         ],
+        remembered_selection=remembered_selection,
     )
 
 
@@ -179,33 +196,52 @@ def module1_validate_access(
     payload: Module1ValidateAccessRequest,
     authorization: str | None = Header(default=None),
     repository: FirstAccessRepository = Depends(get_first_access_repository),
+    module1_repository: Module1Repository = Depends(get_module1_repository),
 ) -> Module1ValidateAccessResponse:
-    _require_active_user(authorization, repository)
+    user = _require_active_user(authorization, repository)
 
     certs = _list_windows_certificates()
     selected_thumbprint = payload.certificate_thumbprint.strip().upper()
+    procuration_cnpj = payload.procuration_cnpj.strip()
     cert_ok = any(item.get("thumbprint") == selected_thumbprint for item in certs)
-    cnpj_ok = payload.procuration_cnpj.isdigit() and len(payload.procuration_cnpj) == 14
+    cnpj_ok = True if not procuration_cnpj else procuration_cnpj.isdigit() and len(procuration_cnpj) == 14
 
     checks = {
         "certificate_selected_ok": cert_ok,
         "procuration_cnpj_ok": cnpj_ok,
     }
 
+    validation_status = "VALIDADO_FLUXO_DIRETO" if all(checks.values()) else "INVALIDO"
+    module1_repository.upsert_user_preferences(
+        user_id=str(user["user_id"]),
+        certificate_thumbprint=selected_thumbprint,
+        procuration_cnpj=procuration_cnpj,
+        validation_status=validation_status,
+    )
+
     if all(checks.values()):
+        using_procuration = bool(procuration_cnpj)
         return Module1ValidateAccessResponse(
             status="VALIDADO_FLUXO_DIRETO",
-            message="Fluxo validado: certificado selecionado e procuracao por CNPJ informada.",
+            message=(
+                "Fluxo validado: certificado selecionado e procuracao por CNPJ informada."
+                if using_procuration
+                else "Fluxo validado: certificado direto da empresa selecionado (sem procuracao por CNPJ)."
+            ),
             checks=checks,
             next_steps=[
                 "Conectar leitura do certificado no cert store do Windows.",
-                "Executar validacao real de escopo da procuracao no CNPJ informado.",
+                (
+                    "Executar validacao real de escopo da procuracao no CNPJ informado."
+                    if using_procuration
+                    else "Executar validacao real de acesso com certificado direto da empresa."
+                ),
             ],
         )
 
     return Module1ValidateAccessResponse(
         status="INVALIDO",
-        message="Falha na validacao do fluxo. Revise certificado selecionado e CNPJ da procuracao.",
+        message="Falha na validacao do fluxo. Revise o certificado e, se informado, o CNPJ da procuracao.",
         checks=checks,
         next_steps=[
             "Corrigir os campos marcados como invalidos.",

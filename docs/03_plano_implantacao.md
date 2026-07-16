@@ -85,6 +85,23 @@ Payload exemplo para primeiro acesso:
 ## Pendencias Operacionais (15/07/2026)
 - Recuperacao de senha: revisar divergencia percebida em homologacao de UI sobre bloqueio de "mesma senha" no frontend.
 - Backend ja possui regra de bloqueio da mesma senha; ao retomar, executar roteiro guiado ponta a ponta na tela para validar UX/mensagens e eliminar qualquer comportamento intermitente.
+- Documentacao: criar `RELEASE_NOTES_v0.1.0.md` em linguagem de negocio/comercial para uso posterior.
+- Modulo 1: quando dropdown de selecao nao listar certificados, validar endpoint `GET /api/modulo1/certificados` e permissao do cert store do Windows; UI agora exibe erro detalhado e botao de recarga.
+
+## Status Atual do Modulo 1 (15/07/2026)
+- Validado: selecao de certificado digital carregada do cert store do Windows.
+- Validado: fluxo direto de acesso com certificado escolhido e CNPJ de procuracao informado.
+- Validado: retorno operacional no frontend com status, checklist e proximos passos.
+- Validado: remocao do JSON bruto da interface principal do modulo.
+- Proximo passo: transformar os proximos passos do retorno em orientacoes guiadas por etapa, quando o fluxo de procuracao real for expandido.
+
+## Proximo Módulo a Desenvolver
+- Modulo 2: Extração de Dados.
+- Objetivo inicial: transformar o acesso validado em coleta e organizacao de dados para as proximas telas e rotinas.
+- Foco de implementacao: estruturar a primeira tela de extracao assistida, preparar a base para multiplas funcoes e manter historico por periodo.
+- Regra operacional: o período de referência deve ser informado no formato AAAA-MM para qualquer extração.
+- Extração real: a base técnica de histórico já existe, mas a coleta real depende de definir a estrutura final de armazenamento e o mapeamento da origem dos dados.
+- Dependencia funcional: manter o Modulo 1 como porta de entrada validada para o tenant atual.
 
 ## Status de Homologacao - Recuperacao de Senha (15/07/2026)
 - Validado: bloqueio de redefinicao com a mesma senha atual.
@@ -114,4 +131,6 @@ Payload exemplo para primeiro acesso:
 	- Card operacional "Modulo 1 - Certificado e Procuracoes" publicado no dashboard.
 	- Endpoint `GET /api/modulo1/status` publicado.
 	- Endpoint `POST /api/modulo1/validar-acesso` publicado para validacao base (alias, thumbprint e CNPJ).
-- Proximo passo do Modulo 1: integrar leitura real do cert store do Windows e validacao de escopo de procuracao no eSocial.
+- Proximo passo do Modulo 1: ampliar a validacao para extrair metadados uteis do certificado e refinar a navegacao assistida entre certificado e procuracao.
+- Direcionamento atual do produto: iniciar o planejamento e a primeira tela do Modulo 2 no dashboard como proximo bloco visivel para o usuario.
+- Atualizacao de direcionamento: o dashboard deve abrir diretamente em Extração de Dados como proxima frente principal, mantendo Certificados recolhido como apoio.

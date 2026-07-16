@@ -22,6 +22,12 @@
    - tipo de dado
    - motivo de falha
 
+## Arquivos Permitidos na Raiz
+- `package.json`: scripts de orquestracao do workspace (atalhos para o frontend).
+- `CHANGELOG.md`: historico de mudancas consolidado do projeto.
+- `.gitignore` e `.gitattributes`: metadados tecnicos de versionamento.
+- `.venv/`: ambiente local de desenvolvimento (nao versionado).
+
 ## Dominios de Armazenamento
 - storage/raw/rubricas/: downloads da tabela de rubricas.
 - storage/raw/totalizadores/: downloads de totalizadores.
